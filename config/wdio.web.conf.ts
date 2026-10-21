@@ -31,6 +31,12 @@ function detectInstalledChromeVersion(): string | undefined {
 
 const chromeVersion = detectInstalledChromeVersion();
 
+// The Greywire community suite (test/web/greywire.spec.ts) opens the app as
+// local.greywirestudio.com so it runs in Greywire mode. Point that name at
+// this machine, where the local Docker test environment listens, without
+// needing a hosts-file entry.
+const greywireHostRule = '--host-resolver-rules=MAP local.greywirestudio.com 127.0.0.1';
+
 export const config = {
     //
     // ====================
@@ -67,8 +73,8 @@ export const config = {
                 // Fake mic flags let live-recording tests (Sessions) call getUserMedia
                 // without a real device or an OS permission prompt blocking the run.
                 args: process.env.HEADLESS === 'true'
-                    ? ['--headless', '--disable-gpu', '--ignore-certificate-errors', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
-                    : ['--ignore-certificate-errors', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+                    ? ['--headless', '--disable-gpu', '--ignore-certificate-errors', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', greywireHostRule]
+                    : ['--ignore-certificate-errors', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', greywireHostRule],
             },
             acceptInsecureCerts: true,
         },

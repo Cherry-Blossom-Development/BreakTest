@@ -283,6 +283,16 @@ Each feature has a spec file for each active platform. All three platforms cover
 | `sessions.spec.ts` | Sessions/activity feature |
 | `collections.spec.ts` | Collections management (create, read, update, delete) |
 | `widget.spec.ts` | Widget functionality |
+| `greywire.spec.ts` | Greywire community (web only): only members get in, each pedal serial claims once, rooms and bands stay on their own site, the claim page |
+
+### Greywire community suite
+
+The Breakroom backend also serves the Greywire community (community.greywirestudio.com), picking the site from the Host header or an `X-Site` header. `greywire.spec.ts` needs a Greywire host to open in the browser, so it only runs where `GREYWIRE_BASE_URL` is set, and is skipped elsewhere:
+
+- **Local Docker (`TEST_ENV=local`):** set `GREYWIRE_BASE_URL=https://local.greywirestudio.com:8443` in `.env.test.local`. The wdio web config maps `local.greywirestudio.com` to 127.0.0.1, so no hosts-file entry is needed; the test nginx and Vite accept that name.
+- **API checks** go to `BASE_URL` with `X-Site: greywire`, the way a native app picks the site.
+- **Test data:** the spec adds its own pedal serials (prefix `BE57`, model `BreakTest Pedal`) and removes them, any grants, Greywire room memberships and its band afterwards. The Greywire starter rooms come from `seed-data.sql`.
+- **Claim limit:** the backend allows 10 failed claims per user per hour, in memory. Each run uses two of testuser's, so after five runs in an hour claims fail with "Too many attempts". Restart the `backend-test` container to reset it.
 
 ## Page Object Model (POM)
 

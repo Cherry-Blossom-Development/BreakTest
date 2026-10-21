@@ -66,6 +66,14 @@ WHERE g.name = 'Restricted' AND p.name IN ('create_approved_post', 'read_approve
 INSERT INTO chat_rooms (name, description) VALUES
   ('General', 'The main chat room for all users');
 
+-- Greywire community starter rooms (Breakroom migration 092). Room names are
+-- unique per site, so Greywire has its own General; lookups by name below
+-- say which site they mean.
+INSERT INTO chat_rooms (name, description, is_active, is_default, discoverable, site) VALUES
+  ('General', 'Say hello to other Greywire players.', true, true, true, 'greywire'),
+  ('Gear and Tone', 'Pedals, amps, settings and the sounds you are chasing.', true, true, true, 'greywire'),
+  ('Gigs and Bands', 'Shows, practice, and finding people to play with.', true, true, true, 'greywire');
+
 -- System Email Templates
 INSERT INTO system_emails (email_key, from_address, subject, html_content) VALUES
   ('signup_verification', 'noreply@prosaurus.com', 'Verify your Breakroom account',
@@ -118,11 +126,11 @@ INSERT INTO users_rooms (user_id, room_id, accepted)
 SELECT u.id, cr.id, true
 FROM users u, chat_rooms cr
 WHERE u.handle IN ('testadmin', 'testuser')
-AND cr.name = 'General';
+AND cr.name = 'General' AND cr.site = 'prosaurus';
 
 -- Create default breakroom blocks for test users
 INSERT INTO breakroom_blocks (user_id, block_type, content_id, x, y, w, h, title)
-SELECT u.id, 'chat', (SELECT id FROM chat_rooms WHERE name = 'General'), 0, 0, 2, 2, NULL
+SELECT u.id, 'chat', (SELECT id FROM chat_rooms WHERE name = 'General' AND site = 'prosaurus'), 0, 0, 2, 2, NULL
 FROM users u WHERE u.handle IN ('testadmin', 'testuser');
 
 INSERT INTO breakroom_blocks (user_id, block_type, content_id, x, y, w, h, title)
