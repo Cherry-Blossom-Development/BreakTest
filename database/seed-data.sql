@@ -121,6 +121,13 @@ INSERT INTO user_groups (user_id, group_id)
 SELECT u.id, g.id FROM users u, `groups` g
 WHERE u.handle = 'testunverified' AND g.name = 'Restricted';
 
+-- Greywire pedals (Breakroom migration 090), unclaimed, for testing the claim
+-- flow in the Greywire apps and on the Greywire site. Claiming one makes the
+-- user a Greywire member; setup.ts resets them.
+INSERT INTO greywire_pedals (model, serial, notes) VALUES
+  ('Flashover', '00000000000000A1', 'Test pedal'),
+  ('Flashover', '00000000000000A2', 'Test pedal');
+
 -- Add test users to the General chat room (required for badge counts to work)
 INSERT INTO users_rooms (user_id, room_id, accepted)
 SELECT u.id, cr.id, true
