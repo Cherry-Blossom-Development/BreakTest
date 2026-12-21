@@ -52,6 +52,14 @@ export const TEST_USERS = {
         salt: 'testsalt_unverified_000000',
         verificationToken: 'test-verification-token-12345',
     },
+    member: {
+        handle: 'testmember',
+        email: 'testmember@test.local',
+        password: 'TestPass123',
+        firstName: 'Test',
+        lastName: 'Member',
+        salt: 'testsalt_member_0000000000',
+    },
 };
 
 /**
@@ -156,6 +164,7 @@ async function setupDatabase(): Promise<void> {
         seedSql = seedSql.replace('PLACEHOLDER_HASH_ADMIN', hashes.admin);
         seedSql = seedSql.replace('PLACEHOLDER_HASH_USER', hashes.standard);
         seedSql = seedSql.replace('PLACEHOLDER_HASH_UNVERIFIED', hashes.unverified);
+        seedSql = seedSql.replace('PLACEHOLDER_HASH_MEMBER', hashes.member);
 
         await executeSqlStatements(connection, seedSql);
 
@@ -192,6 +201,7 @@ async function setupDatabase(): Promise<void> {
         console.log(`\nTest credentials:`);
         console.log(`  Admin:    ${TEST_USERS.admin.handle} / ${TEST_USERS.admin.password}`);
         console.log(`  Standard: ${TEST_USERS.standard.handle} / ${TEST_USERS.standard.password}`);
+        console.log(`  Member:   ${TEST_USERS.member.handle} / ${TEST_USERS.member.password} (Greywire member, pedal 00000000000000B1)`);
 
     } finally {
         await connection.end();

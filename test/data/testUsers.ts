@@ -44,6 +44,19 @@ export const TestUsers = {
     },
 
     /**
+     * Greywire member: owns the claimed pedal 00000000000000B1 (Flashover)
+     */
+    member: {
+        handle: 'testmember',
+        email: 'testmember@test.local',
+        password: 'TestPass123',
+        firstName: 'Test',
+        lastName: 'Member',
+        fullName: 'Test Member',
+        pedalSerial: '00000000000000B1',
+    },
+
+    /**
      * Invalid credentials for testing failed login scenarios
      */
     invalid: {
