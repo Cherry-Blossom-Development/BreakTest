@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Test Database Schema
 -- Generated from production database: breakroom
--- Generated at: 2026-10-21T15:23:21.623Z
+-- Generated at: 2026-12-21T15:12:55.441Z
 --
 -- Blacklisted tables (not included):
 --   - test_cases
@@ -56,6 +56,7 @@ DROP TABLE IF EXISTS `session_ratings`;
 DROP TABLE IF EXISTS `sessions`;
 DROP TABLE IF EXISTS `shortlists`;
 DROP TABLE IF EXISTS `user_groups`;
+DROP TABLE IF EXISTS `user_instruments`;
 DROP TABLE IF EXISTS `user_permissions`;
 DROP TABLE IF EXISTS `user_post_last_read`;
 DROP TABLE IF EXISTS `user_skills`;
@@ -91,18 +92,23 @@ DROP TABLE IF EXISTS `gallery_artworks`;
 DROP TABLE IF EXISTS `game_admins`;
 DROP TABLE IF EXISTS `game_instances`;
 DROP TABLE IF EXISTS `games`;
+DROP TABLE IF EXISTS `greywire_catalog`;
 DROP TABLE IF EXISTS `greywire_pedal_events`;
+DROP TABLE IF EXISTS `greywire_pedal_transfers`;
 DROP TABLE IF EXISTS `greywire_pedals`;
 DROP TABLE IF EXISTS `group_permissions`;
 DROP TABLE IF EXISTS `groups`;
 DROP TABLE IF EXISTS `haulonaut_items`;
 DROP TABLE IF EXISTS `instruments`;
 DROP TABLE IF EXISTS `lyrics`;
+DROP TABLE IF EXISTS `musician_profiles`;
 DROP TABLE IF EXISTS `permissions`;
 DROP TABLE IF EXISTS `skills`;
 DROP TABLE IF EXISTS `song_collaborators`;
 DROP TABLE IF EXISTS `songs`;
+DROP TABLE IF EXISTS `survey_responses`;
 DROP TABLE IF EXISTS `system_emails`;
+DROP TABLE IF EXISTS `user_band_history`;
 DROP TABLE IF EXISTS `user_blocks`;
 DROP TABLE IF EXISTS `user_blog`;
 DROP TABLE IF EXISTS `user_collections`;
@@ -158,12 +164,13 @@ CREATE TABLE `users` (
   `send_notices_to_alternate_email` tinyint(1) NOT NULL DEFAULT 0,
   `signup_site` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   `greywire_granted_at` datetime DEFAULT NULL,
+  `greywire_joined_at` datetime DEFAULT NULL,
   `greywire_granted_by` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `handle` (`handle`),
   UNIQUE KEY `email` (`email`),
   UNIQUE KEY `real_user_number` (`real_user_number`)
-) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=72 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_subscriptions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -211,7 +218,7 @@ CREATE TABLE `user_shortcuts` (
   KEY `idx_user_shortcuts_user` (`user_id`),
   KEY `idx_user_shortcuts_order` (`user_id`,`sort_order`),
   CONSTRAINT `user_shortcuts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=44 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=46 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_shipping_settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -229,7 +236,7 @@ CREATE TABLE `user_shipping_settings` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `user_id` (`user_id`),
   CONSTRAINT `user_shipping_settings_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_settings` (
   `user_id` int(11) NOT NULL,
@@ -316,13 +323,14 @@ CREATE TABLE `user_fcm_tokens` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
   `fcm_token` varchar(255) NOT NULL,
+  `app` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_token` (`fcm_token`),
-  KEY `user_id` (`user_id`),
+  KEY `idx_user_fcm_tokens_user_app` (`user_id`,`app`),
   CONSTRAINT `user_fcm_tokens_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=634 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=657 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_devices` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -338,7 +346,7 @@ CREATE TABLE `user_devices` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_user_device` (`user_id`,`device_token`),
   CONSTRAINT `user_devices_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=160 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=212 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_collections` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -367,7 +375,7 @@ CREATE TABLE `user_blog` (
   KEY `idx_user_id` (`user_id`),
   KEY `idx_blog_public` (`is_public`,`discover_activity_at`),
   CONSTRAINT `user_blog_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=60 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=61 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_blocks` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -380,6 +388,21 @@ CREATE TABLE `user_blocks` (
   CONSTRAINT `user_blocks_ibfk_1` FOREIGN KEY (`blocker_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `user_blocks_ibfk_2` FOREIGN KEY (`blocked_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `user_band_history` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `band_name` varchar(100) NOT NULL,
+  `role` varchar(100) DEFAULT NULL,
+  `start_year` smallint(6) DEFAULT NULL,
+  `end_year` smallint(6) DEFAULT NULL,
+  `is_current` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_user_band_history_user` (`user_id`),
+  KEY `idx_user_band_history_name` (`band_name`),
+  CONSTRAINT `user_band_history_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `system_emails` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -395,6 +418,20 @@ CREATE TABLE `system_emails` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_system_emails_key_site` (`email_key`,`site`)
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `survey_responses` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `survey` varchar(50) NOT NULL,
+  `answers` longtext NOT NULL CHECK (json_valid(`answers`)),
+  `ip_hash` char(64) NOT NULL,
+  `browser_hash` char(64) NOT NULL,
+  `is_valid` tinyint(1) NOT NULL DEFAULT 1,
+  `superseded_by` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_survey_match` (`survey`,`ip_hash`,`browser_hash`),
+  KEY `idx_survey_valid` (`survey`,`is_valid`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `songs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -449,6 +486,16 @@ CREATE TABLE `permissions` (
   UNIQUE KEY `name` (`name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=38 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `musician_profiles` (
+  `user_id` int(11) NOT NULL,
+  `bio` text DEFAULT NULL,
+  `musician_only` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `musician_profiles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `lyrics` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -471,14 +518,14 @@ CREATE TABLE `lyrics` (
   KEY `idx_lyrics_song_order` (`song_id`,`section_order`),
   CONSTRAINT `lyrics_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `lyrics_ibfk_2` FOREIGN KEY (`song_id`) REFERENCES `songs` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `instruments` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `haulonaut_items` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -530,6 +577,27 @@ CREATE TABLE `greywire_pedals` (
   CONSTRAINT `greywire_pedals_ibfk_2` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `greywire_pedal_transfers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pedal_id` int(11) NOT NULL,
+  `from_user_id` int(11) DEFAULT NULL,
+  `to_user_id` int(11) DEFAULT NULL,
+  `started_by` enum('owner','recipient') NOT NULL,
+  `status` enum('pending','completed','declined','cancelled') NOT NULL DEFAULT 'pending',
+  `resolved_by` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `resolved_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_gpt_pedal_status` (`pedal_id`,`status`),
+  KEY `idx_gpt_from_status` (`from_user_id`,`status`),
+  KEY `idx_gpt_to_status` (`to_user_id`,`status`),
+  KEY `resolved_by` (`resolved_by`),
+  CONSTRAINT `greywire_pedal_transfers_ibfk_1` FOREIGN KEY (`pedal_id`) REFERENCES `greywire_pedals` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `greywire_pedal_transfers_ibfk_2` FOREIGN KEY (`from_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `greywire_pedal_transfers_ibfk_3` FOREIGN KEY (`to_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `greywire_pedal_transfers_ibfk_4` FOREIGN KEY (`resolved_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `greywire_pedal_events` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `pedal_id` int(11) NOT NULL,
@@ -548,6 +616,22 @@ CREATE TABLE `greywire_pedal_events` (
   CONSTRAINT `greywire_pedal_events_ibfk_3` FOREIGN KEY (`to_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `greywire_pedal_events_ibfk_4` FOREIGN KEY (`by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `greywire_catalog` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `slug` varchar(40) NOT NULL,
+  `name` varchar(50) NOT NULL,
+  `type` varchar(80) NOT NULL,
+  `blurb` varchar(500) NOT NULL DEFAULT '',
+  `status` varchar(30) NOT NULL DEFAULT '',
+  `tier` enum('main','upcoming') NOT NULL DEFAULT 'upcoming',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `visible` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_greywire_catalog_slug` (`slug`)
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `games` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -664,7 +748,7 @@ CREATE TABLE `creation_logs` (
   KEY `idx_cl_user` (`user_id`),
   KEY `idx_cl_created_at` (`created_at`),
   CONSTRAINT `creation_logs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=341 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=401 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `content_flags` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -776,7 +860,7 @@ CREATE TABLE `chat_messages` (
   KEY `idx_chat_messages_created_at` (`created_at`),
   CONSTRAINT `chat_messages_ibfk_1` FOREIGN KEY (`room_id`) REFERENCES `chat_rooms` (`id`) ON DELETE CASCADE,
   CONSTRAINT `chat_messages_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=686 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=747 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `breakroom_updates` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -804,7 +888,7 @@ CREATE TABLE `breakroom_blocks` (
   PRIMARY KEY (`id`),
   KEY `idx_breakroom_blocks_user` (`user_id`),
   CONSTRAINT `breakroom_blocks_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=430 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=438 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `breakroom_block_positions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -818,7 +902,7 @@ CREATE TABLE `breakroom_block_positions` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_block_col` (`block_id`,`col_count`),
   CONSTRAINT `breakroom_block_positions_ibfk_1` FOREIGN KEY (`block_id`) REFERENCES `breakroom_blocks` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=806 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=866 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `blog_posts` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -834,7 +918,7 @@ CREATE TABLE `blog_posts` (
   KEY `idx_blog_posts_user_id` (`user_id`),
   KEY `idx_blog_posts_created_at` (`created_at`),
   CONSTRAINT `blog_posts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `bands` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -949,13 +1033,15 @@ CREATE TABLE `analytics_visits` (
   `visitor_id` varchar(64) NOT NULL,
   `user_id` int(11) DEFAULT NULL,
   `platform` enum('web','android','ios') NOT NULL DEFAULT 'web',
+  `site` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `idx_visits_created` (`created_at`),
   KEY `idx_visits_platform` (`platform`),
+  KEY `idx_visits_site` (`site`),
   CONSTRAINT `analytics_visits_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=42990 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=52183 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `analytics_marketing_pageviews` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -966,18 +1052,20 @@ CREATE TABLE `analytics_marketing_pageviews` (
   KEY `idx_marketing_pageviews_created` (`created_at`),
   KEY `idx_marketing_pageviews_page` (`page`),
   KEY `idx_marketing_pageviews_visitor` (`visitor_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=92 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `analytics_logins` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
   `platform` enum('web','android','ios') NOT NULL DEFAULT 'web',
+  `site` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `idx_logins_created` (`created_at`),
+  KEY `idx_logins_site` (`site`),
   CONSTRAINT `analytics_logins_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=199 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=248 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `analytics_feature_usage` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -985,14 +1073,16 @@ CREATE TABLE `analytics_feature_usage` (
   `visitor_id` varchar(64) NOT NULL,
   `user_id` int(11) DEFAULT NULL,
   `platform` enum('web','android','ios') NOT NULL DEFAULT 'web',
+  `site` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `idx_feature_usage_created` (`created_at`),
   KEY `idx_feature_usage_feature` (`feature`),
   KEY `idx_feature_usage_platform` (`platform`),
+  KEY `idx_feature_usage_site` (`site`),
   CONSTRAINT `analytics_feature_usage_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=319 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=423 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `account_deletion_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1055,6 +1145,21 @@ CREATE TABLE `user_permissions` (
   CONSTRAINT `user_permissions_ibfk_2` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `user_instruments` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `instrument_id` int(11) NOT NULL,
+  `skill_level` enum('beginner','intermediate','advanced','professional') DEFAULT NULL,
+  `years_playing` smallint(6) DEFAULT NULL,
+  `is_primary` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_instruments` (`user_id`,`instrument_id`),
+  KEY `idx_user_instruments_instrument` (`instrument_id`),
+  CONSTRAINT `user_instruments_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `user_instruments_ibfk_2` FOREIGN KEY (`instrument_id`) REFERENCES `instruments` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `user_groups` (
   `user_id` int(11) NOT NULL,
   `group_id` int(11) NOT NULL,
@@ -1082,7 +1187,9 @@ CREATE TABLE `sessions` (
   `user_id` int(11) NOT NULL,
   `name` varchar(255) NOT NULL,
   `s3_key` varchar(500) NOT NULL,
+  `master_s3_key` varchar(500) DEFAULT NULL,
   `file_size` bigint(20) DEFAULT NULL,
+  `master_file_size` bigint(20) DEFAULT NULL,
   `mime_type` varchar(100) DEFAULT NULL,
   `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `recorded_at` date DEFAULT NULL,
@@ -1090,6 +1197,7 @@ CREATE TABLE `sessions` (
   `instrument_id` int(11) DEFAULT NULL,
   `band_id` int(11) DEFAULT NULL,
   `normalized` tinyint(1) NOT NULL DEFAULT 0,
+  `duration_ms` int(11) DEFAULT NULL,
   `site` enum('prosaurus','greywire') NOT NULL DEFAULT 'prosaurus',
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
@@ -1099,7 +1207,7 @@ CREATE TABLE `sessions` (
   CONSTRAINT `fk_sessions_band` FOREIGN KEY (`band_id`) REFERENCES `bands` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_sessions_instrument` FOREIGN KEY (`instrument_id`) REFERENCES `instruments` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sessions_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=82 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=84 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `session_ratings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1112,7 +1220,7 @@ CREATE TABLE `session_ratings` (
   KEY `user_id` (`user_id`),
   CONSTRAINT `session_ratings_ibfk_1` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE,
   CONSTRAINT `session_ratings_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `scheduled_chat_messages` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1332,7 +1440,7 @@ CREATE TABLE `game_users` (
   KEY `idx_game_users_instance_visitor` (`game_instance_id`,`visitor_id`),
   CONSTRAINT `game_users_ibfk_1` FOREIGN KEY (`game_instance_id`) REFERENCES `game_instances` (`id`) ON DELETE CASCADE,
   CONSTRAINT `game_users_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `game_settings` (
   `game_user_id` int(11) NOT NULL,
@@ -1355,7 +1463,7 @@ CREATE TABLE `events` (
   KEY `idx_events_time` (`time`),
   CONSTRAINT `events_ibfk_1` FOREIGN KEY (`type_id`) REFERENCES `event_types` (`id`) ON DELETE CASCADE,
   CONSTRAINT `events_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=174 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=191 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `employees` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1436,7 +1544,7 @@ CREATE TABLE `notifications` (
   KEY `idx_notifications_notif` (`notif_id`),
   CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`notif_id`) REFERENCES `notification_types` (`id`) ON DELETE CASCADE,
   CONSTRAINT `notifications_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `haulonaut_visited_sectors` (
   `game_user_id` int(11) NOT NULL,
