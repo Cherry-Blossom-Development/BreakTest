@@ -263,6 +263,7 @@ Defined in `test/data/testUsers.ts` and seeded by `database/setup.ts`:
 | Admin | `testadmin` | `testadmin@test.local` | `TestPass123` |
 | Standard | `testuser` | `testuser@test.local` | `TestPass123` |
 | Unverified | `testunverified` | `testunverified@test.local` | `TestPass123` |
+| Greywire member | `testmember` | `testmember@test.local` | `TestPass123` (owns the claimed pedal `00000000000000B1`; the only seeded Greywire member) |
 | Invalid (not seeded) | `nonexistent` | `nonexistent@test.local` | `WrongPassword!` |
 
 Always import from `test/data/testUsers.ts` — never hardcode credentials in specs.
@@ -293,6 +294,27 @@ The Breakroom backend also serves the Greywire community (community.greywirestud
 - **API checks** go to `BASE_URL` with `X-Site: greywire`, the way a native app picks the site.
 - **Test data:** the spec adds its own pedal serials (prefix `BE57`, model `BreakTest Pedal`) and removes them, any grants, Greywire room memberships and its band afterwards. The Greywire starter rooms come from `seed-data.sql`.
 - **Claim limit:** the backend allows 10 failed claims per user per hour, in memory. Each run uses two of testuser's, so after five runs in an hour claims fail with "Too many attempts". Restart the `backend-test` container to reset it.
+
+### Greywire Android suite
+
+The Greywire Studio app (`../GreywireAndroid`, package `com.cherryblossomdev.greywire`) has its own config, `config/wdio.greywire-android.conf.ts`, specs in `test/greywire-android/` and page objects in `pages/greywire-android/` (built on `pages/android/BasePage.ts`). It installs `../GreywireAndroid/app/build/outputs/apk/debug/app-debug.apk` (or `APP_PATH`), whose backend is GreywireAndroid's `environments/active.properties`: the local Docker test backend (`http://10.0.2.2:3001/`) by default, so `TEST_ENV` defaults to `local`. Build the APK fresh first (`./gradlew.bat assembleDebug --rerun-tasks` in GreywireAndroid); a stale one fails the catalog tests.
+
+```bash
+TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
+```
+
+(`npm run test:greywire-android` does the same where npm scripts run in a POSIX shell; on Windows `cmd` the `TEST_ENV=` prefix doesn't work, so call wdio from Git Bash.)
+
+| Spec | Covers |
+|------|--------|
+| `login.spec.ts` | Login screen, wrong password, sign in to Home, still signed in after a restart, sign out from Profile |
+| `home.spec.ts` | Member state with the pedal (testmember), the catalog's main and upcoming pedals, My Pedals (serial, "Oct 2026"), not-a-member state (testuser) |
+| `claim.spec.ts` | As testuser: an unknown serial refused, a taken serial (testmember's) offers Request a transfer, claiming `00000000000000A2` makes a member; A2 is given back before and after |
+| `navigation.spec.ts` | Every bottom tab opens its screen; Back from a tab goes to Home |
+
+- Each run makes two failed claims as testuser, which count toward the backend's 10 per hour (see above).
+- `scrollTo` in `GreywirePage.ts` swipes the middle of the window and stops when the screen stops changing: `UiScrollable.scrollIntoView` missed elements in Compose rows, and `mobile: scrollGesture` returns false on Compose screens even when it scrolled.
+- Suites are titled "Greywire Android - ..." and report with platform `android`.
 
 ## Page Object Model (POM)
 
