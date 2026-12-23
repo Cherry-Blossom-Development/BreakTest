@@ -50,6 +50,25 @@ export default class GreywirePage extends BasePage {
             return false;
         }
     }
+
+    /** The element with this tag, for specs. */
+    el(id: string) { return this.rid(id); }
+
+    async tap(id: string, timeout = 15000): Promise<void> {
+        await this.rid(id).waitForDisplayed({ timeout });
+        await this.rid(id).click();
+    }
+
+    /**
+     * Waits until no element has this tag. Searches again each time:
+     * waitForDisplayed({ reverse: true }) asks about the element it already
+     * found, and UiAutomator2 takes 10 seconds to say one is stale.
+     */
+    async waitGone(id: string, timeout = 15000): Promise<void> {
+        await browser.waitUntil(async () => (await this.rids(id).length) === 0, {
+            timeout, interval: 300, timeoutMsg: `"${id}" is still there after ${timeout}ms`,
+        });
+    }
 }
 
 /** Stops the app, clears its data (so it starts signed out) and starts it again. */

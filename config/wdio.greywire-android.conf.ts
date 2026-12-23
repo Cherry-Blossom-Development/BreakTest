@@ -11,6 +11,10 @@ const rootDir = path.resolve(__dirname, '..');
 const testEnv = process.env.TEST_ENV || 'local';
 dotenv.config({ path: path.join(rootDir, `.env.test.${testEnv}`) });
 
+// For running specs on two emulators at once, one wdio process each: give each
+// process its device (ANDROID_UDID, e.g. emulator-5556) and its own APPIUM_PORT.
+const appiumPort = Number(process.env.APPIUM_PORT || 4723);
+
 export const config = {
     //
     // ====================
@@ -45,6 +49,11 @@ export const config = {
             'appium:deviceName': process.env.DEVICE_NAME || 'Pixel_7_API_34',
             'appium:platformVersion': process.env.PLATFORM_VERSION || '14',
             'appium:automationName': 'UiAutomator2',
+            ...(process.env.ANDROID_UDID ? { 'appium:udid': process.env.ANDROID_UDID } : {}),
+            'appium:systemPort': 8200 + (appiumPort - 4723),
+            // Without this Appium keeps an installed app with the same version
+            // name, however old, instead of installing the APK
+            'appium:enforceAppInstall': true,
             'appium:app': process.env.APP_PATH || path.resolve(
                 rootDir, '..', 'GreywireAndroid', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'
             ),
@@ -76,13 +85,13 @@ export const config = {
             {
                 args: {
                     address: '127.0.0.1',
-                    port: 4723,
+                    port: appiumPort,
                 },
-                logPath: './logs',
+                logPath: appiumPort === 4723 ? './logs' : `./logs/appium-${appiumPort}`,
             },
         ],
     ],
-    port: 4723,
+    port: appiumPort,
 
     //
     // Framework
