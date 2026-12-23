@@ -12,7 +12,9 @@ export default class GreywirePage extends BasePage {
      * end first, then back up. Scrolls the middle of the window rather than an
      * element, and finds the end by the screen not changing, since Compose
      * screens don't always expose a scrollable node or report the end
-     * (UiScrollable.scrollIntoView missed elements in Compose rows).
+(UiScrollable.scrollIntoView missed elements in Compose rows). An element
+     * with only a sliver on screen counts as displayed, but a tap on it misses,
+     * so it keeps going until there's enough to tap.
      */
     async scrollTo(id: string) {
         const el = this.rid(id);
@@ -21,7 +23,7 @@ export default class GreywirePage extends BasePage {
         for (const direction of ['down', 'up']) {
             let before = '';
             for (let i = 0; i < 15; i++) {
-                if (await el.isDisplayed()) return el;
+                if (await el.isDisplayed() && (await el.getSize('height')) >= 40) return el;
                 const source = await driver.getPageSource();
                 if (source === before) break; // this end reached
                 before = source;
@@ -57,6 +59,38 @@ export default class GreywirePage extends BasePage {
     async tap(id: string, timeout = 15000): Promise<void> {
         await this.rid(id).waitForDisplayed({ timeout });
         await this.rid(id).click();
+    }
+
+    /** Scrolls to the element with this tag and taps it. */
+    async scrollTap(id: string): Promise<void> {
+        await (await this.scrollTo(id)).click();
+    }
+
+    /**
+     * Scrolls to a text field and replaces what's in it. Checks the result and
+     * tries again: on a field that already has text, the driver can type
+     * before Compose has cleared it, which adds to the old text instead.
+     */
+    async fill(id: string, text: string): Promise<void> {
+        const field = await this.scrollTo(id);
+        for (let attempt = 1; ; attempt++) {
+            await field.setValue(text);
+            try {
+                await browser.waitUntil(async () => (await this.rid(id).getText()) === text, { timeout: 2000, interval: 200 });
+                break;
+            } catch {
+                if (attempt === 3) throw new Error(`"${id}" has "${await this.rid(id).getText()}" instead of "${text}"`);
+            }
+        }
+        await this.hideKeyboard();
+    }
+
+    /** Opens a dropdown field and picks the option with this label. */
+    async pick(id: string, label: string): Promise<void> {
+        await this.scrollTap(id);
+        const option = $(`android=new UiSelector().text("${label}")`);
+        await option.waitForDisplayed({ timeout: 10000 });
+        await option.click();
     }
 
     /**

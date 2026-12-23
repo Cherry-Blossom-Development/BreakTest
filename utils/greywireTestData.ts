@@ -53,12 +53,13 @@ export class ApiUser {
         return new ApiUser(handle, await userId(handle), cookie);
     }
 
-    /** Calls the API and returns the body; throws unless it succeeds. */
+    /** Calls the API (JSON, or multipart for a FormData) and returns the body; throws unless it succeeds. */
     async call(method: string, path: string, body?: unknown): Promise<any> {
+        const form = body instanceof FormData;
         const res = await fetch(`${API_BASE}${path}`, {
             method,
-            headers: { 'Content-Type': 'application/json', 'X-Site': 'greywire', Cookie: this.cookie },
-            body: body === undefined ? undefined : JSON.stringify(body),
+            headers: { ...(form ? {} : { 'Content-Type': 'application/json' }), 'X-Site': 'greywire', Cookie: this.cookie },
+            body: body === undefined ? undefined : form ? body : JSON.stringify(body),
         });
         const text = await res.text();
         if (!res.ok) throw new Error(`${method} ${path} as ${this.handle}: ${res.status} ${text}`);

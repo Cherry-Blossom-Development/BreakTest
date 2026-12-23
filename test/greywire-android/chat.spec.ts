@@ -52,7 +52,7 @@ describe('Greywire Android - Chat', () => {
             await ChatPage.hideKeyboard();
 
             await ChatPage.messageAction(id, 'edit');
-            await ChatPage.el('edit-message-input').setValue(text('edited'));
+            await ChatPage.fill('edit-message-input', text('edited'));
             await ChatPage.tap('edit-message-save-button');
             await ChatPage.waitGone('edit-message-dialog');
             expect(await ChatPage.hasText(text('edited'))).toBe(true);
