@@ -70,6 +70,27 @@ describe('Greywire Android - Profile', () => {
         expect(saved.bio).toContain(`${TEST_PREFIX} bio`);
     });
 
+    it('should ask before discarding unsaved changes', async () => {
+        await ProfilePage.scrollTap('edit-profile-button');
+        await ProfilePage.fill('edit-first-name-input', 'Unsaved');
+        await ProfilePage.goBack();
+        await ProfilePage.el('confirm-button').waitForDisplayed({ timeout: 10000 });
+        await $('android=new UiSelector().text("Keep editing")').click();
+        await ProfilePage.waitGone('confirm-button');
+        expect(await ProfilePage.el('edit-first-name-input').getText()).toBe('Unsaved');
+
+        await ProfilePage.goBack();
+        await ProfilePage.tap('confirm-button');
+        await ProfilePage.waitForReturn('profile-edit-screen');
+        expect(await rows('SELECT id FROM users WHERE id = ? AND first_name = ?', [me, 'Unsaved'])).toEqual([]);
+
+        // Nothing changed: Back leaves without asking
+        await ProfilePage.scrollTap('edit-music-bio-button');
+        await ProfilePage.scrollTo('music-bio-input');
+        await ProfilePage.goBack();
+        await ProfilePage.waitForReturn('music-bio-screen');
+    });
+
     it('should edit the music bio and show only the Musician Profile', async () => {
         await ProfilePage.scrollTap('edit-music-bio-button');
         await ProfilePage.fill('music-bio-input', `${TEST_PREFIX} music bio`);
