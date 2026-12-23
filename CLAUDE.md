@@ -311,9 +311,15 @@ TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 | `home.spec.ts` | Member state with the pedal (testmember), the catalog's main and upcoming pedals, My Pedals (serial, "Oct 2026"), not-a-member state (testuser) |
 | `claim.spec.ts` | As testuser: an unknown serial refused, a taken serial (testmember's) offers Request a transfer, claiming `00000000000000A2` makes a member; A2 is given back before and after |
 | `navigation.spec.ts` | Every bottom tab opens its screen; Back from a tab goes to Home |
+| `friends.spec.ts` | As testmember, with testadmin through the API: Find, send and cancel a request, accept, decline, remove, block from the profile and unblock |
+| `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a DM and its answer, create a room, invite and delete it, accept a room invite and leave |
 
 - Each run makes two failed claims as testuser, which count toward the backend's 10 per hour (see above).
 - `scrollTo` in `GreywirePage.ts` swipes the middle of the window and stops when the screen stops changing: `UiScrollable.scrollIntoView` missed elements in Compose rows, and `mobile: scrollGesture` returns false on Compose screens even when it scrolled.
+- `utils/greywireTestData.ts` has the database access and `ApiUser`, the person on the other side (API calls to `GREYWIRE_API_URL`, `http://localhost:3001` by default). What the specs create starts with "BreakTest", and clean-up removes only that (and friendships between the two test users).
+- To check something is gone use `waitGone`, not `waitForDisplayed({ reverse: true })`: UiAutomator2 takes 10 seconds to report a stale element.
+- The config sets `enforceAppInstall`: without it Appium keeps an installed app with the same version name, however old.
+- **Two emulators at once** (about half the time): one wdio process each, with its own `ANDROID_UDID`, `DEVICE_NAME`, `PLATFORM_VERSION` and `APPIUM_PORT` (e.g. 4723 and 4733), and `--spec` for its share. Keep `home` and `claim` on the same one: both depend on testuser's membership.
 - Suites are titled "Greywire Android - ..." and report with platform `android`.
 
 ## Page Object Model (POM)
