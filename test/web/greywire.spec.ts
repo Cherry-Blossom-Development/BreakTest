@@ -6,10 +6,10 @@ import TestUsers from '../data/testUsers';
 /**
  * Greywire community (community.greywirestudio.com in production).
  *
- * One backend serves Prosaurus and Greywire. Accounts are shared, but only
- * members (users who claimed a registered pedal serial, or were granted
- * membership by an admin) can use the Greywire site, and rooms, sessions and
- * bands stay on the site they were made on.
+ * One backend serves Prosaurus and Greywire, with shared accounts. Any full
+ * account can use Greywire (members-only until 2026-11-18). Claiming a
+ * registered pedal serial makes someone a member, free of limits. Rooms,
+ * sessions and bands stay on the site they were made on.
  *
  * The browser tests need a Greywire host: GREYWIRE_BASE_URL, e.g.
  * https://local.greywirestudio.com:8443 for the local Docker test environment
@@ -59,7 +59,7 @@ async function registerPedal(serial: string): Promise<void> {
     ));
 }
 
-// Puts the test users back to non-members with no Greywire rooms or bands
+// Puts the test users back to non-members who have never used Greywire
 async function resetGreywireState(): Promise<void> {
     await withDb(async conn => {
         const handles = [TestUsers.admin.handle, TestUsers.standard.handle];
@@ -68,7 +68,7 @@ async function resetGreywireState(): Promise<void> {
             [MODEL, handles]
         );
         await conn.query(
-            'UPDATE users SET greywire_granted_at = NULL, greywire_granted_by = NULL WHERE handle IN (?)',
+            'UPDATE users SET greywire_granted_at = NULL, greywire_granted_by = NULL, greywire_joined_at = NULL WHERE handle IN (?)',
             [handles]
         );
         await conn.query(
@@ -136,13 +136,19 @@ describe('Breakroom Web - Greywire community', function () {
         if (GREYWIRE_BASE_URL) await resetGreywireState();
     });
 
-    // ─── Access: only members get in ───────────────────────────────────────────
+    // ─── Access: open to any full account ──────────────────────────────────────
 
     describe('access', () => {
-        it('should refuse a non-member on the Greywire site', async () => {
+        it('should let a non-member in and put them in the starter rooms', async () => {
             const res = await api('greywire', adminCookie, '/api/chat/rooms');
-            expect(res.status).toBe(403);
-            expect(res.body.code).toBe('GREYWIRE_MEMBERSHIP_REQUIRED');
+            expect(res.status).toBe(200);
+            const names = res.body.rooms.map((r: any) => r.name).sort();
+            expect(names).toEqual(['Gear and Tone', 'General', 'Gigs and Bands']);
+        });
+
+        it('should refuse someone who is not signed in', async () => {
+            const res = await api('greywire', '', '/api/chat/rooms');
+            expect(res.status).toBe(401);
         });
 
         it('should still let the same user use Prosaurus', async () => {
@@ -191,7 +197,7 @@ describe('Breakroom Web - Greywire community', function () {
     // ─── Content stays on its own site ─────────────────────────────────────────
 
     describe('content separation', () => {
-        it('should show a member only the Greywire rooms on the Greywire site', async () => {
+        it('should show only the Greywire rooms on the Greywire site', async () => {
             const res = await api('greywire', adminCookie, '/api/chat/rooms');
             expect(res.status).toBe(200);
             const names = res.body.rooms.map((r: any) => r.name).sort();
@@ -227,29 +233,33 @@ describe('Breakroom Web - Greywire community', function () {
             await browser.deleteCookies();
         });
 
-        it('should send a signed-in non-member to the claim page', async () => {
+        it('should open the community for a signed-in non-member', async () => {
             await browser.url(`${GREYWIRE_BASE_URL}/login`);
             await LoginPage.login(TestUsers.standard.handle, TestUsers.standard.password);
-            await browser.waitUntil(async () => (await browser.getUrl()).includes('/claim'), {
+            await browser.waitUntil(async () => !(await browser.getUrl()).includes('/login'), {
                 timeout: 15000,
-                timeoutMsg: 'Expected to land on /claim after logging in',
+                timeoutMsg: 'Expected to leave the login page after logging in',
             });
-            await GreywireClaimPage.heading.waitForDisplayed({ timeout: 10000 });
-            expect(await GreywireClaimPage.heading.getText()).toBe('Access needs a Greywire pedal');
+            await browser.url(`${GREYWIRE_BASE_URL}/chat`);
+            await browser.waitUntil(async () => (await $('body').getText()).includes('# General'), {
+                timeout: 15000,
+                timeoutMsg: 'Expected the Greywire rooms in the chat sidebar',
+            });
+            expect(await browser.getUrl()).toContain('/chat');
         });
 
-        it('should keep a non-member out of chat', async () => {
-            await browser.url(`${GREYWIRE_BASE_URL}/chat`);
-            await browser.waitUntil(async () => (await browser.getUrl()).includes('/claim'), {
-                timeout: 10000,
-                timeoutMsg: 'Expected /chat to redirect a non-member to /claim',
-            });
+        it('should invite a non-member to claim a pedal', async () => {
+            await browser.url(`${GREYWIRE_BASE_URL}/claim`);
+            await GreywireClaimPage.heading.waitForDisplayed({ timeout: 10000 });
+            expect(await GreywireClaimPage.heading.getText()).toBe('Claim your pedal');
         });
 
         it('should show an error for a serial that is already claimed', async () => {
             await GreywireClaimPage.claim(adminSerial);
             await GreywireClaimPage.errorMessage.waitForDisplayed({ timeout: 10000 });
             expect(await GreywireClaimPage.errorMessage.getText()).toContain('already been claimed');
+            // Second-hand pedals: the form offers to ask the owner
+            await $('button=Request a transfer').waitForDisplayed({ timeout: 10000 });
         });
 
         it('should claim a pedal and open the community', async () => {
@@ -262,7 +272,6 @@ describe('Breakroom Web - Greywire community', function () {
 
             await GreywireClaimPage.continueLink.click();
             await browser.waitUntil(async () => (await browser.getUrl()).includes('/chat'), { timeout: 10000 });
-            // The new member was joined to the Greywire starter rooms
             await browser.waitUntil(async () => {
                 const text = await $('body').getText();
                 return ['# General', '# Gear and Tone', '# Gigs and Bands'].every(room => text.includes(room));
