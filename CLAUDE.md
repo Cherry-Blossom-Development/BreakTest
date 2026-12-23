@@ -284,7 +284,7 @@ Each feature has a spec file for each active platform. All three platforms cover
 | `sessions.spec.ts` | Sessions/activity feature |
 | `collections.spec.ts` | Collections management (create, read, update, delete) |
 | `widget.spec.ts` | Widget functionality |
-| `greywire.spec.ts` | Greywire community (web only): only members get in, each pedal serial claims once, rooms and bands stay on their own site, the claim page |
+| `greywire.spec.ts` | Greywire community (web only): any full account gets in, each pedal serial claims once, rooms and bands stay on their own site, the claim page |
 
 ### Greywire community suite
 
@@ -303,7 +303,7 @@ The Greywire Studio app (`../GreywireAndroid`, package `com.cherryblossomdev.gre
 TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 ```
 
-(`npm run test:greywire-android` does the same where npm scripts run in a POSIX shell; on Windows `cmd` the `TEST_ENV=` prefix doesn't work, so call wdio from Git Bash.)
+(`npm run test:greywire-android` does the same.) The npm scripts set `TEST_ENV` through `scripts/with-env.js`, so they work in Windows `cmd` as well as a POSIX shell.
 
 | Spec | Covers |
 |------|--------|
@@ -313,13 +313,20 @@ TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 | `navigation.spec.ts` | Every bottom tab opens its screen; Back from a tab goes to Home |
 | `friends.spec.ts` | As testmember, with testadmin through the API: Find, send and cancel a request, accept, decline, remove, block from the profile and unblock |
 | `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a DM and its answer, create a room, invite and delete it, accept a room invite and leave |
+| `profile.spec.ts` | As testuser: name and bio, music bio and the musician-only switch, an instrument, a profile band, a notification setting; all put back afterwards |
+| `lyric-lab.spec.ts` | As testmember: a quick idea promoted to a song, a song and its lyrics, a collaborator (testadmin), a deleted song's lyrics becoming ideas, a song shared as a viewer |
+| `transfers.spec.ts` | As testmember, with testadmin through the API: an unknown username, offer and cancel, accept an offer, approve and decline a request. Uses its own two pedals (model "BreakTest Transfer") |
+| `sessions.spec.ts` | As testmember: play, rate, comment and reply, edit details, delete, and recording in the app then uploading. Recordings are deleted through the API, which removes their S3 files |
+| `bands.spec.ts` | As testmember: create, edit and delete a band, accept and decline an invite, leave, remove a member, a set list (songs, drag to reorder, rename), the band page and publishing |
 
 - Each run makes two failed claims as testuser, which count toward the backend's 10 per hour (see above).
 - `scrollTo` in `GreywirePage.ts` swipes the middle of the window and stops when the screen stops changing: `UiScrollable.scrollIntoView` missed elements in Compose rows, and `mobile: scrollGesture` returns false on Compose screens even when it scrolled.
 - `utils/greywireTestData.ts` has the database access and `ApiUser`, the person on the other side (API calls to `GREYWIRE_API_URL`, `http://localhost:3001` by default). What the specs create starts with "BreakTest", and clean-up removes only that (and friendships between the two test users).
 - To check something is gone use `waitGone`, not `waitForDisplayed({ reverse: true })`: UiAutomator2 takes 10 seconds to report a stale element.
 - The config sets `enforceAppInstall`: without it Appium keeps an installed app with the same version name, however old.
-- **Two emulators at once** (about half the time): one wdio process each, with its own `ANDROID_UDID`, `DEVICE_NAME`, `PLATFORM_VERSION` and `APPIUM_PORT` (e.g. 4723 and 4733), and `--spec` for its share. Keep `home` and `claim` on the same one: both depend on testuser's membership.
+- **Two emulators at once** (about half the time): start both, then `scripts/run-greywire-android.sh` splits the specs, one wdio process each (`ANDROID_UDID`, `DEVICE_NAME`, `PLATFORM_VERSION`, `APPIUM_PORT`). Keep `home`, `claim` and `transfers` on the same one: they depend on who owns which pedal. Logs go to `logs/greywire-a.log` and `-b.log`; `REPORT=0` doesn't post the results.
+- **Never send a band invite from a test.** The backend emails the person through SES even with `NODE_ENV=test` (`routes/bands.js`), and `@test.local` addresses bounce. `bands.spec.ts` makes invites in the database.
+- `fill` checks what it typed: on a field that already has text the driver can type before Compose has cleared it.
 - Suites are titled "Greywire Android - ..." and report with platform `android`.
 
 ## Page Object Model (POM)
