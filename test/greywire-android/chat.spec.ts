@@ -93,6 +93,18 @@ describe('Greywire Android - Chat', () => {
         await messageId(text('answer'));
         const { messages } = await other.call('GET', `/api/chat/rooms/${dm.id}/messages`);
         expect(messages.map((m: any) => m.message)).toContain(text('answer'));
+
+        // A photo without text gets a preview in the list
+        const photo = await withDb(async conn => (await conn.query(
+            "INSERT INTO chat_messages (room_id, user_id, message, image_path, created_at) VALUES (?, ?, NULL, 'chat/breaktest.jpg', NOW() + INTERVAL 1 SECOND)",
+            [dm.id, other.id]) as any)[0].insertId);
+        try {
+            await ChatPage.goBack();
+            await ChatPage.waitGone('chat-room-screen');
+            expect(await ChatPage.hasText('sent an image')).toBe(true);
+        } finally {
+            await withDb(conn => conn.query('DELETE FROM chat_messages WHERE id = ?', [photo]));
+        }
     });
 
     it('should create a room, invite someone and delete it', async () => {

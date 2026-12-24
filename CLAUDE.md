@@ -312,12 +312,12 @@ TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 | `claim.spec.ts` | As testuser: an unknown serial refused, a taken serial (testmember's) offers Request a transfer, claiming `00000000000000A2` makes a member; A2 is given back before and after |
 | `navigation.spec.ts` | Every bottom tab opens its screen; Back from a tab goes to Home |
 | `friends.spec.ts` | As testmember, with testadmin through the API: Find, send and cancel a request, accept, decline, remove, block from the profile and unblock |
-| `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a DM and its answer, create a room, invite and delete it, accept a room invite and leave |
+| `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a DM, its answer and a photo's preview in the list, create a room, invite and delete it, accept a room invite and leave |
 | `profile.spec.ts` | As testuser: name and bio, music bio and the musician-only switch, an instrument, a profile band, a notification setting; all put back afterwards |
 | `lyric-lab.spec.ts` | As testmember: a quick idea promoted to a song, a song and its lyrics, a collaborator (testadmin), a deleted song's lyrics becoming ideas, a song shared as a viewer |
 | `transfers.spec.ts` | As testmember, with testadmin through the API: an unknown username, offer and cancel, accept an offer, approve and decline a request. Uses its own two pedals (model "BreakTest Transfer") |
 | `sessions.spec.ts` | As testmember: play, rate, comment and reply, edit details, delete, and recording in the app then uploading. Recordings are deleted through the API, which removes their S3 files |
-| `bands.spec.ts` | As testmember: create, edit and delete a band, accept and decline an invite, leave, remove a member, a set list (songs, drag to reorder, rename), the band page and publishing |
+| `bands.spec.ts` | As testmember: create, edit and delete a band, accept and decline an invite, leave, invite by username and by email, remove a member, a set list (songs, drag to reorder, rename), the band page and publishing |
 
 - Each run makes two failed claims as testuser, which count toward the backend's 10 per hour (see above).
 - `scrollTo` in `GreywirePage.ts` swipes the middle of the window and stops when the screen stops changing: `UiScrollable.scrollIntoView` missed elements in Compose rows, and `mobile: scrollGesture` returns false on Compose screens even when it scrolled.
@@ -325,7 +325,7 @@ TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 - To check something is gone use `waitGone`, not `waitForDisplayed({ reverse: true })`: UiAutomator2 takes 10 seconds to report a stale element.
 - The config sets `enforceAppInstall`: without it Appium keeps an installed app with the same version name, however old.
 - **Two emulators at once** (about half the time): start both, then `scripts/run-greywire-android.sh` splits the specs, one wdio process each (`ANDROID_UDID`, `DEVICE_NAME`, `PLATFORM_VERSION`, `APPIUM_PORT`). Keep `home`, `claim` and `transfers` on the same one: they depend on who owns which pedal. Logs go to `logs/greywire-a.log` and `-b.log`; `REPORT=0` doesn't post the results.
-- **Never send a band invite from a test.** The backend emails the person through SES even with `NODE_ENV=test` (`routes/bands.js`), and `@test.local` addresses bounce. `bands.spec.ts` makes invites in the database.
+- **Emails in tests**: with `NODE_ENV=test` the backend sends nothing. The last email to each address is at `GET /api/auth/test-emails/mail-<address>` (since 2026-12-24; the sign-up, reset and pedal transfer emails keep their own file names). Against a backend older than that, band invites send real email.
 - `fill` checks what it typed: on a field that already has text the driver can type before Compose has cleared it.
 - Suites are titled "Greywire Android - ..." and report with platform `android`.
 

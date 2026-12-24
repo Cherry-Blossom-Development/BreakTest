@@ -1,13 +1,12 @@
 import { signInFresh } from '../../pages/greywire-android/HomePage';
 import SessionsPage from '../../pages/greywire-android/SessionsPage';
-import { TEST_PREFIX, rows, userId, withDb } from '../../utils/greywireTestData';
+import { ApiUser, TEST_PREFIX, rows, userId, withDb } from '../../utils/greywireTestData';
 import TestUsers from '../data/testUsers';
 
 /**
  * Bands, set lists and the band page as testmember. Bands start with
- * "BreakTest" and are removed before and after. Invites are made in the
- * database: sending one makes the backend email the person for real, even in
- * the test environment.
+ * "BreakTest" and are removed before and after. The test backend writes its
+ * emails to files instead of sending them (Breakroom's aws-ses-email.js).
  */
 describe('Greywire Android - Bands', () => {
     let me: number;
@@ -15,8 +14,13 @@ describe('Greywire Android - Bands', () => {
     const run = Date.now().toString(36);
     const text = (name: string) => `${TEST_PREFIX} ${name} ${run}`;
 
-    const clear = () => withDb(conn => conn.query(
-        'DELETE FROM bands WHERE created_by IN (?) AND name LIKE ?', [[me, other], `${TEST_PREFIX}%`]));
+    const clear = () => withDb(async conn => {
+        await conn.query('DELETE FROM bands WHERE created_by IN (?) AND name LIKE ?', [[me, other], `${TEST_PREFIX}%`]);
+        // The notifications from inviting testadmin
+        await conn.query(
+            `DELETE FROM notifications WHERE user_id = ? AND notif_id IN (
+                SELECT nt.id FROM notification_types nt JOIN event_types et ON et.id = nt.event_id WHERE et.type = 'band_invite')`, [other]);
+    });
 
     /** A Greywire band, its owner and, optionally, testmember's place in it. */
     async function addBand(name: string, owner: number, myStatus?: 'active' | 'invited'): Promise<number> {
@@ -93,6 +97,32 @@ describe('Greywire Android - Bands', () => {
         await SessionsPage.scrollTap(`decline-band-${band}`);
         await SessionsPage.waitGone(`band-invite-${band}`);
         expect(await myStatus(band)).not.toBe('active');
+    });
+
+    it('should invite by username and by email', async () => {
+        const band = await addBand(text('invites'), me);
+        const address = `breaktest-${run}@example.com`;
+        const [invited] = await rows('SELECT handle, email FROM users WHERE id = ?', [other]);
+        const admin = await ApiUser.signIn(TestUsers.admin.handle, TestUsers.admin.password);
+        const emailTo = (to: string) => admin.call('GET', `/api/auth/test-emails/mail-${to}`);
+        const invite = async (who: string) => {
+            await SessionsPage.fill('band-invite-input', who);
+            await SessionsPage.scrollTap('band-invite-send-button');
+            await SessionsPage.hasTextIn('band-invite-message', who);
+        };
+
+        await openBand(band);
+        await SessionsPage.scrollTap('band-invite-button');
+        await invite(invited.handle);
+        expect(await rows('SELECT status FROM band_members WHERE band_id = ? AND user_id = ?', [band, other]))
+            .toEqual([{ status: 'invited' }]);
+        expect((await emailTo(invited.email)).subject).toContain(text('invites'));
+
+        // Nobody has this address: they get a link to sign up with
+        await invite(address);
+        const [sent] = await rows('SELECT token, status FROM band_email_invites WHERE band_id = ? AND email = ?', [band, address]);
+        expect(sent.status).toBe('pending');
+        expect((await emailTo(address)).html).toContain(`/band-invite/${sent.token}`);
     });
 
     it('should remove a member', async () => {

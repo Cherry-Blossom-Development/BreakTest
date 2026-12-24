@@ -85,6 +85,13 @@ export default class GreywirePage extends BasePage {
         await this.hideKeyboard();
     }
 
+    /** Waits until the element with this tag contains the text. */
+    async hasTextIn(id: string, text: string): Promise<void> {
+        await browser.waitUntil(async () => (await this.rid(id).isExisting()) && (await this.rid(id).getText()).includes(text), {
+            timeout: 15000, interval: 300, timeoutMsg: `"${id}" never showed "${text}"`,
+        });
+    }
+
     /** Opens a dropdown field and picks the option with this label. */
     async pick(id: string, label: string): Promise<void> {
         await this.scrollTap(id);
