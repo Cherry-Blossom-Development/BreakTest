@@ -280,6 +280,7 @@ Each feature has a spec file for each active platform. All three platforms cover
 | `navigation.spec.ts` | Navigation between screens |
 | `chat.spec.ts` | Chat functionality |
 | `chat-notifications.spec.ts` | Notification behavior (web only) |
+| `chat-block.spec.ts` | Blocking someone hides their messages in a room, and unblocking on Friends brings them back (web, `TEST_ENV=local` only: the other person posts through `localhost:3001`) |
 | `forgot-password.spec.ts` | Password recovery |
 | `sessions.spec.ts` | Sessions/activity feature |
 | `collections.spec.ts` | Collections management (create, read, update, delete) |
@@ -312,7 +313,7 @@ TEST_ENV=local npx wdio run ./config/wdio.greywire-android.conf.ts
 | `claim.spec.ts` | As testuser: an unknown serial refused, a taken serial (testmember's) offers Request a transfer, claiming `00000000000000A2` makes a member; A2 is given back before and after |
 | `navigation.spec.ts` | Every bottom tab opens its screen; Back from a tab goes to Home |
 | `friends.spec.ts` | As testmember, with testadmin through the API: Find, send and cancel a request, accept, decline, remove, block from the profile and unblock |
-| `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a DM, its answer and a photo's preview in the list, create a room, invite and delete it, accept a room invite and leave |
+| `chat.spec.ts` | As testmember, with testuser through the API: send, edit and delete a message, a live message and reporting it, a blocked person's messages hidden until they're unblocked, a DM, its answer and a photo's preview in the list, create a room, invite and delete it, accept a room invite and leave |
 | `profile.spec.ts` | As testuser: name and bio, music bio and the musician-only switch, an instrument, a profile band, a notification setting; all put back afterwards |
 | `lyric-lab.spec.ts` | As testmember: a quick idea promoted to a song, a song and its lyrics, a collaborator (testadmin), a deleted song's lyrics becoming ideas, a song shared as a viewer |
 | `transfers.spec.ts` | As testmember, with testadmin through the API: an unknown username, offer and cancel, accept an offer, approve and decline a request. Uses its own two pedals (model "BreakTest Transfer") |

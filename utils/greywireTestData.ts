@@ -67,12 +67,19 @@ export class ApiUser {
     }
 }
 
-/** Removes any friendship, request or block between two users. */
+/** Removes any friendship, request or block (of either kind) between two users, and the reports blocking makes. */
 export async function clearFriendship(a: number, b: number): Promise<void> {
-    await withDb(conn => conn.query(
-        'DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)',
-        [a, b, b, a]
-    ));
+    await withDb(async conn => {
+        await conn.query(
+            'DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)', [a, b, b, a]);
+        await conn.query(
+            'DELETE FROM user_blocks WHERE (blocker_user_id = ? AND blocked_user_id = ?) OR (blocker_user_id = ? AND blocked_user_id = ?)',
+            [a, b, b, a]);
+        await conn.query(
+            `DELETE FROM content_flags WHERE content_type = 'user' AND reason = 'User blocked'
+             AND ((flagged_by_user_id = ? AND content_id = ?) OR (flagged_by_user_id = ? AND content_id = ?))`,
+            [a, b, b, a]);
+    });
 }
 
 /** Their friends row as the database has it, or null. */

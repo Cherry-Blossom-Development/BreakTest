@@ -1,5 +1,6 @@
 import { signInFresh } from '../../pages/greywire-android/HomePage';
 import ChatPage from '../../pages/greywire-android/ChatPage';
+import FriendsPage from '../../pages/greywire-android/FriendsPage';
 import { ApiUser, TEST_PREFIX, clearChat, clearFriendship, rows, userId, withDb } from '../../utils/greywireTestData';
 import TestUsers from '../data/testUsers';
 
@@ -38,6 +39,7 @@ describe('Greywire Android - Chat', () => {
 
     after(async () => {
         await clearChat(me, other.id);
+        await clearFriendship(me, other.id);
     });
 
     describe('messages in a room', () => {
@@ -78,6 +80,34 @@ describe('Greywire Android - Chat', () => {
                 "SELECT flagged_by_user_id FROM content_flags WHERE content_type = 'chat_message' AND content_id = ?", [id]);
             expect(flags).toEqual([{ flagged_by_user_id: me }]);
         });
+    });
+
+    it("should hide a blocked person's messages in a room until they're unblocked", async () => {
+        const post = (message: string) => other.call('POST', `/api/chat/rooms/${general}/messages`, { message });
+        const admin = await ApiUser.signIn(TestUsers.admin.handle, TestUsers.admin.password);
+        await post(text('before block'));
+        await ChatPage.openRoom(general);
+        expect(await ChatPage.hasText(text('before block'))).toBe(true);
+        await ChatPage.leaveScreen();
+
+        // The web's kind of block, which the app's Blocked list shows too
+        const myself = await ApiUser.signIn(TestUsers.member.handle, TestUsers.member.password);
+        await myself.call('POST', `/api/moderation/block/${other.id}`);
+        await ChatPage.openRoom(general);
+        await post(text('while blocked'));
+        // Sent after it by someone else, so once this shows the blocked one would have too
+        await admin.call('POST', `/api/chat/rooms/${general}/messages`, { message: text('from admin') });
+        expect(await ChatPage.hasText(text('from admin'))).toBe(true);
+        expect(await ChatPage.isShown(`message-${await messageId(text('while blocked'))}`, 1000)).toBe(false);
+        expect(await ChatPage.isShown(`message-${await messageId(text('before block'))}`, 1000)).toBe(false);
+        await ChatPage.leaveScreen();
+
+        await FriendsPage.open('blocked');
+        await FriendsPage.tap(`unblock-${other.id}`);
+        await FriendsPage.waitGone(`blocked-${other.id}`);
+        await ChatPage.openRoom(general);
+        expect(await ChatPage.hasText(text('while blocked'))).toBe(true);
+        await ChatPage.leaveScreen();
     });
 
     it('should show a direct message and answer it', async () => {
