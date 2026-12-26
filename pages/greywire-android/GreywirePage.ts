@@ -116,5 +116,14 @@ export default class GreywirePage extends BasePage {
 export async function freshStart(): Promise<void> {
     await driver.terminateApp(GREYWIRE_APP_ID);
     await driver.execute('mobile: clearApp', { appId: GREYWIRE_APP_ID });
+    // Clearing takes the permissions back, and the app would ask for this one over Home
+    // (Android 13+; older versions don't have it)
+    await driver.execute('mobile: changePermissions', {
+        appPackage: GREYWIRE_APP_ID, permissions: 'android.permission.POST_NOTIFICATIONS', action: 'grant',
+    }).catch(() => undefined);
     await driver.activateApp(GREYWIRE_APP_ID);
+    // Android sometimes finishes removing the old app a moment late and kills the
+    // new one with it ("Destroy timeout of remove-task"), so check that it stayed up
+    await browser.pause(1500);
+    if (await driver.queryAppState(GREYWIRE_APP_ID) !== 4) await driver.activateApp(GREYWIRE_APP_ID);
 }
